@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explorar Mascotas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #ffffff; }
+        .inicio-button { display: inline-block; background-color: #007bff; color: white; padding: 8px 20px;
+            border: none; border-radius: 5px; cursor: pointer; text-decoration: none; font-size: 16px; font-weight: bold;
+            transition: background-color 0.3s ease, transform 0.2s ease; }
+        .inicio-button:hover { background-color: #0056b3; transform: translateY(-2px); }
+        .card-agotada { opacity: 0.7; filter: grayscale(80%); }
+        .card-agotada .adopt-button { background-color: #9ca3af !important; cursor: not-allowed; }
+        .agotada-badge {
+            position: absolute; top: 1rem; right: 1rem; background-color: #ef4444; color: white;
+            padding: 0.25rem 0.75rem; border-radius: 9999px; font-weight: bold; font-size: 0.875rem; z-index: 10;
+        }
+        /* Estilos para el menú de opciones */
+        .options-menu {
+            position: absolute; top: 1rem; right: 1rem; z-index: 20;
+        }
+        .options-dropdown {
+            position: absolute; right: 0; top: 100%; min-width: 120px;
+            background-color: white; border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 0.5rem 0; display: none;
+        }
+        .options-dropdown a, .options-dropdown button {
+            display: block; width: 100%; text-align: left; padding: 0.5rem 1rem; font-size: 0.875rem; color: #4b5563;
+            white-space: nowrap; transition: background-color 0.2s; border: none; background: none; cursor: pointer;
+        }
+        .options-dropdown a:hover, .options-dropdown button:hover {
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="p-6">
+    <div class="max-w-7xl mx-auto" id="mainContent">
+        <h1 class="text-4xl font-extrabold text-center text-gray-900 mb-10">Mascotas en Adopción</h1>
+
+        <div class="flex justify-between items-center mb-6">
+            <a href="{{ url_for('inicio') }}" class="inicio-button">← Volver al inicio</a>
+            <a href="{{ url_for('registrar') }}"
+               class="inline-block bg-indigo-600 text-white py-2 px-5 rounded-lg font-semibold hover:bg-indigo-700 transition duration-300 ease-in-out shadow-md">
+                + Registrar Nueva Mascota
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+            {% if mascotas %}
+                {% for mascota in mascotas %}
+                    <div id="pet-card-{{ mascota.id }}"
+                         class="bg-white rounded-xl shadow-lg overflow-hidden transform transition duration-300 hover:scale-105 hover:shadow-xl relative
+                         {% if mascota.adoptado == 1 %}card-agotada{% endif %}">
+
+                        <!-- Menú de opciones de la mascota -->
+                        <div class="options-menu">
+                            <button onclick="toggleOptions(this, event)" class="p-2 rounded-full hover:bg-gray-200 focus:outline-none">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
+                                </svg>
+                            </button>
+                            <div class="options-dropdown" id="options-{{ mascota.id }}">
+                                <a href="{{ url_for('editar', id=mascota.id) }}" class="text-gray-700 hover:bg-gray-100">Editar</a>
+                                <form action="{{ url_for('eliminar', id=mascota.id) }}" method="POST" class="inline-block w-full">
+                                    <button type="submit" class="text-red-500 hover:bg-gray-100">Eliminar</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        {% if mascota.adoptado == 1 %}
+                            <span class="agotada-badge">ADOPTADA</span>
+                        {% endif %}
+
+                        {% if mascota.imagen %}
+                            <img src="{{ url_for('static', filename='uploads/' + mascota.imagen) }}" alt="{{ mascota.nombre }}"
+                                 class="w-full h-72 object-cover object-center rounded-t-xl">
+                        {% else %}
+                            <img src="https://placehold.co/600x400/E0E0E0/333333?text=No+Image" alt="No Image"
+                                 class="w-full h-48 object-cover object-center rounded-t-xl">
+                        {% endif %}
+                        <div class="p-6">
+                            <h2 class="text-2xl font-bold text-gray-800 mb-2 capitalize">{{ mascota.nombre }}</h2>
+                            <p class="text-gray-600 text-sm mb-1"><span class="font-semibold">Especie:</span> {{ mascota.especie if mascota.especie else 'No especificado' }}</p>
+                            <p class="text-gray-600 text-sm mb-1"><span class="font-semibold">Edad:</span> {{ mascota.edad if mascota.edad else 'No especificado' }}</p>
+                            <p class="text-gray-600 text-sm mb-1"><span class="font-semibold">Ciudad:</span> {{ mascota.ciudad if mascota.ciudad else 'No especificado' }}</p>
+                            <p class="text-gray-600 text-sm mb-4"><span class="font-semibold">Descripción:</span> {{ mascota.descripcion if mascota.descripcion else 'No especificado' }}</p>
+
+                            {% if mascota.id is not none %}
+                            <button
+                                onclick="openModal('{{ mascota.id }}')"
+                                class="block w-full text-center text-white py-2 rounded-lg font-semibold transition duration-300 ease-in-out shadow-md adopt-button
+                                {% if mascota.adoptado == 1 %}bg-gray-400 hover:bg-gray-400 cursor-not-allowed{% else %}bg-green-500 hover:bg-green-600{% endif %}"
+                                {% if mascota.adoptado == 1 %}disabled{% endif %}>
+                                {% if mascota.adoptado == 1 %}Ya Adoptada{% else %}Adoptar{% endif %}
+                            </button>
+                            {% else %}
+                                <p class="text-red-500 text-sm text-center">No se puede adoptar (ID no disponible)</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="col-span-full text-center text-gray-600 text-lg">No hay mascotas registradas aún. ¡Sé el primero en añadir una!</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Modal de Adopción -->
+    <div id="adoptionModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md mx-4">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4" id="modalPetName">Detalles de la Mascota</h2>
+            <div id="modalPetDetails" class="text-gray-700 mb-6 space-y-2">
+                <p>Cargando detalles...</p>
+            </div>
+            
+            <!-- Contenedor para mostrar mensajes del modal -->
+            <div id="modalMessageContainer"></div>
+
+            <div class="flex justify-end space-x-4">
+                <button id="cancelAdoptionBtn" class="bg-gray-300 text-gray-800 py-2 px-4 rounded-lg font-semibold hover:bg-gray-400 transition">
+                    Cerrar
+                </button>
+                <button id="confirmAdoptionBtn" class="bg-green-500 text-white py-2 px-4 rounded-lg font-semibold hover:bg-green-600 transition">
+                    Adoptar Ahora
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Declaración de variables globales y elementos del DOM
+        const adoptionModal = document.getElementById('adoptionModal');
+        const modalPetName = document.getElementById('modalPetName');
+        const modalPetDetails = document.getElementById('modalPetDetails');
+        const modalMessageContainer = document.getElementById('modalMessageContainer');
+        const cancelAdoptionBtn = document.getElementById('cancelAdoptionBtn');
+        const confirmAdoptionBtn = document.getElementById('confirmAdoptionBtn');
+        let currentPetId = null;
+        let adoptionInProgress = false;
+
+        // Función para mostrar mensajes dentro del modal
+        function showModalMessage(message, type) {
+            const messageClasses = {
+                success: 'bg-green-100 text-green-800',
+                error: 'bg-red-100 text-red-800',
+                info: 'bg-blue-100 text-blue-800'
+            };
+            modalMessageContainer.innerHTML = `<p class="modal-message ${messageClasses[type]}">${message}</p>`;
+        }
+
+        // Función para abrir el modal
+        function openModal(petId) {
+            currentPetId = petId;
+            adoptionModal.classList.remove('hidden');
+            fetchPetDetails(petId);
+        }
+
+        // Función para cerrar el modal
+        function closeModal() {
+            adoptionModal.classList.add('hidden');
+            modalPetName.textContent = 'Detalles de la Mascota';
+            modalPetDetails.innerHTML = '<p>Cargando detalles...</p>';
+            modalMessageContainer.innerHTML = '';
+            confirmAdoptionBtn.disabled = false;
+            confirmAdoptionBtn.textContent = 'Adoptar Ahora';
+            confirmAdoptionBtn.classList.remove('bg-gray-400', 'hover:bg-gray-400', 'cursor-not-allowed', 'opacity-60');
+            confirmAdoptionBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+            adoptionInProgress = false;
+        }
+
+        // Función para obtener los detalles de la mascota y rellenar el modal
+        async function fetchPetDetails(petId) {
+            modalPetDetails.innerHTML = '<p>Cargando detalles...</p>';
+            try {
+                const response = await fetch(`/mascota_detalles/${petId}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                if (data.error) {
+                    modalPetDetails.innerHTML = `<p class="text-red-500">${data.error}</p>`;
+                    return;
+                }
+
+                modalPetName.textContent = data.nombre;
+                let detailsHtml = `
+                    <p><span class="font-semibold">Especie:</span> ${data.especie || 'No especificado'}</p>
+                    <p><span class="font-semibold">Edad:</span> ${data.edad || 'No especificado'}</p>
+                    <p><span class="font-semibold">Ciudad:</span> ${data.ciudad || 'No especificado'}</p>
+                    <p><span class="font-semibold">Descripción:</span> ${data.descripcion || 'No especificado'}</p>
+                    <hr class="my-3 border-gray-200">
+                    <p><span class="font-semibold">Vacunas al día:</span> ${(data.vacunas_al_dia ? 'Sí' : 'No')}</p>
+                    <p><span class="font-semibold">Desparasitada:</span> ${(data.desparasitada ? 'Sí' : 'No')}</p>
+                    <p><span class="font-semibold">Temperamento:</span> ${data.temperamento || 'No especificado'}</p>
+                    <p><span class="font-semibold">Salud:</span> ${data.salud || 'No especificado'}</p>
+                `;
+                modalPetDetails.innerHTML = detailsHtml;
+
+                if (data.adoptado === 1) {
+                    confirmAdoptionBtn.disabled = true;
+                    confirmAdoptionBtn.textContent = 'Ya Adoptada';
+                    confirmAdoptionBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                    confirmAdoptionBtn.classList.add('bg-gray-400', 'hover:bg-gray-400', 'cursor-not-allowed', 'opacity-60');
+                } else {
+                    confirmAdoptionBtn.disabled = false;
+                    confirmAdoptionBtn.textContent = 'Adoptar Ahora';
+                    confirmAdoptionBtn.classList.remove('bg-gray-400', 'hover:bg-gray-400', 'cursor-not-allowed', 'opacity-60');
+                    confirmAdoptionBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                }
+            } catch (error) {
+                console.error('Error al obtener detalles de la mascota:', error);
+                modalPetDetails.innerHTML = `<p class="text-red-500">Error al cargar los detalles.</p>`;
+            }
+        }
+
+        // Función para confirmar la adopción de una mascota
+        async function confirmAdoption() {
+            if (!currentPetId || adoptionInProgress) return;
+            adoptionInProgress = true;
+
+            confirmAdoptionBtn.disabled = true;
+            confirmAdoptionBtn.textContent = 'Adoptando...';
+            confirmAdoptionBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+            confirmAdoptionBtn.classList.add('bg-gray-400', 'hover:bg-gray-400', 'cursor-not-allowed', 'opacity-60');
+
+            try {
+                const response = await fetch(`/adoptar/${currentPetId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    showModalMessage(result.message, 'success');
+                    updatePetCardAsAdopted(result.pet_id);
+                    confirmAdoptionBtn.disabled = true;
+                    confirmAdoptionBtn.textContent = 'Adoptado';
+                    confirmAdoptionBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                    confirmAdoptionBtn.classList.add('bg-gray-400', 'cursor-not-allowed', 'opacity-60');
+                    confirmAdoptionBtn.removeEventListener('click', confirmAdoption);
+                } else {
+                    showModalMessage(result.message, 'error');
+                    confirmAdoptionBtn.disabled = false;
+                    confirmAdoptionBtn.textContent = 'Adoptar Ahora';
+                    confirmAdoptionBtn.classList.remove('bg-gray-400', 'hover:bg-gray-400', 'cursor-not-allowed', 'opacity-60');
+                    confirmAdoptionBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                    adoptionInProgress = false;
+                }
+            } catch (error) {
+                console.error('Error durante la adopción:', error);
+                showModalMessage('Error al procesar la adopción.', 'error');
+                confirmAdoptionBtn.disabled = false;
+                confirmAdoptionBtn.textContent = 'Adoptar Ahora';
+                confirmAdoptionBtn.classList.remove('bg-gray-400', 'hover:bg-gray-400', 'cursor-not-allowed', 'opacity-60');
+                confirmAdoptionBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                adoptionInProgress = false;
+            }
+        }
+
+        // Función para actualizar el estado de la tarjeta de mascota
+        function updatePetCardAsAdopted(petId) {
+            const petCard = document.getElementById(`pet-card-${petId}`);
+            if (petCard) {
+                petCard.classList.add('card-agotada');
+
+                const adoptButton = petCard.querySelector('.adopt-button');
+                if (adoptButton) {
+                    adoptButton.disabled = true;
+                    adoptButton.textContent = 'Ya Adoptada';
+                    adoptButton.classList.remove('bg-green-500', 'hover:bg-green-600');
+                    adoptButton.classList.add('bg-gray-400', 'hover:bg-gray-400', 'cursor-not-allowed');
+                }
+
+                let badge = petCard.querySelector('.agotada-badge');
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'agotada-badge';
+                    badge.textContent = 'ADOPTADA';
+                    petCard.prepend(badge);
+                }
+            }
+        }
+
+        // Event listeners para los botones del modal
+        cancelAdoptionBtn.addEventListener('click', closeModal);
+        confirmAdoptionBtn.addEventListener('click', confirmAdoption);
+
+        // Lógica para el menú de 3 puntos (Editar/Eliminar)
+        function toggleOptions(button, event) {
+            event.stopPropagation();
+            const dropdown = button.nextElementSibling;
+            const allDropdowns = document.querySelectorAll('.options-dropdown');
+
+            allDropdowns.forEach(dd => {
+                if (dd !== dropdown) {
+                    dd.style.display = 'none';
+                }
+            });
+
+            if (dropdown.style.display === 'block') {
+                dropdown.style.display = 'none';
+            } else {
+                dropdown.style.display = 'block';
+            }
+        }
+
+        // Cerrar el menú al hacer clic en cualquier otro lugar
+        document.addEventListener('click', () => {
+            const allDropdowns = document.querySelectorAll('.options-dropdown');
+            allDropdowns.forEach(dd => {
+                dd.style.display = 'none';
+            });
+        });
+    </script>
+</body>
+</html>
